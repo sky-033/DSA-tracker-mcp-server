@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -44,14 +45,28 @@ CREATE INDEX IF NOT EXISTS idx_reviews_next_due ON reviews(next_due);
 """
 
 
+def _is_writable_dir(directory: Path) -> bool:
+    """Return True if a directory exists (or can be created) and is writable."""
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / ".dsa_tracker_write_test"
+        probe.touch(exist_ok=True)
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
 def resolve_db_path(db_path: str | Path | None = None) -> Path:
-    """Resolve the database file path from explicit arg, env var, or default."""
+    """Resolve the database file path from explicit arg, env var, or writable default."""
     if db_path is not None:
         return Path(db_path)
     env_path = os.getenv("DSA_TRACKER_DB_PATH")
     if env_path:
         return Path(env_path)
-    return DEFAULT_DB_PATH
+    if _is_writable_dir(DEFAULT_DB_PATH.parent):
+        return DEFAULT_DB_PATH
+    return Path(tempfile.gettempdir()) / "dsa_tracker.db"
 
 
 @asynccontextmanager
