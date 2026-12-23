@@ -1,0 +1,23 @@
+[project]
+name = "dsa-tracker"
+version = "0.1.0"
+description = "MCP server for tracking DSA practice, spaced-repetition revisions, weak topics, and mock interview sets."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "aiosqlite>=0.20.0",
+    "fastmcp>=2.0.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+dsa-tracker = "server:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
