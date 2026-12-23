@@ -1,0 +1,31 @@
+name: Track Production Deployment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  production:
+    name: Production (FastMCP Cloud)
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://convinced-cyan-harrier.fastmcp.app/mcp
+    steps:
+      - name: Verify live MCP endpoint
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json, text/event-stream" \
+            -d '{"jsonrpc":"2.0","id":1,"method":"ping"}' \
+            https://convinced-cyan-harrier.fastmcp.app/mcp)
+          echo "Endpoint HTTP status: $status"
+          if [ "$status" -ge 500 ]; then
+            echo "Server returned error status $status"
+            exit 1
+          fi
