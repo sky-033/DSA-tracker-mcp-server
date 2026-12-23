@@ -2,12 +2,15 @@
 
 An async MCP server built with Python, **FastMCP**, `aiosqlite`, and `httpx.AsyncClient` to help CSE students track DSA problem solving, spaced-repetition revisions (1, 7, and 21 days), weak topics, and timed mock interview sets.
 
+- **Live Server:** `https://convinced-cyan-harrier.fastmcp.app/mcp`
+- **Repository:** https://github.com/sky-033/DSA-tracker-mcp-server
+
 ## Architecture
 
-```
+```text
 MCP Client (Claude, Cursor, MCP Inspector, etc.)
    │
-   ▼  MCP (stdio)
+   ▼  MCP (stdio locally / Streamable HTTP on fastmcp.cloud)
 server.py      # Tools, Resources, Prompts
    │
    ▼
@@ -28,6 +31,11 @@ services.py    # Spaced-repetition rules, weak-topic ranking, mock set builder
 - Repeat attempt **without help**: advances stage `0 -> 1` (+7 days), `1 -> 2` (+21 days), `2 -> 3` (mastered, `next_due = NULL`).
 - Repeat attempt **with help**: resets to `stage = 0` (+1 day).
 
+### Database Path
+- Override with the `DSA_TRACKER_DB_PATH` environment variable.
+- By default, stores `dsa_tracker.db` next to `db.py`.
+- On read-only cloud filesystems (such as `fastmcp.cloud`), automatically falls back to the writable system temp directory (e.g., `/tmp/dsa_tracker.db`).
+
 ## MCP Interface
 
 ### Tools
@@ -45,13 +53,51 @@ services.py    # Spaced-repetition rules, weak-topic ranking, mock set builder
 - `plan_todays_revision` — builds a daily revision plan from due problems and weak topics
 - `run_mock_interview(count=4, target_minutes=60)` — starts a timed mock interview session
 
-## Setup & Usage
+## Connect to the Live Server
+
+### Claude / Cursor / Compatible MCP Clients
+```json
+{
+  "mcpServers": {
+    "dsa-tracker": {
+      "url": "https://convinced-cyan-harrier.fastmcp.app/mcp"
+    }
+  }
+}
+```
+
+### Claude Desktop (via `mcp-remote`, no OAuth needed)
+```json
+{
+  "mcpServers": {
+    "dsa-tracker": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://convinced-cyan-harrier.fastmcp.app/mcp"]
+    }
+  }
+}
+```
+
+### Python (`fastmcp.Client`)
+```python
+import asyncio
+from fastmcp import Client
+
+async def main():
+    async with Client("https://convinced-cyan-harrier.fastmcp.app/mcp") as client:
+        tools = await client.list_tools()
+        print([t.name for t in tools])
+
+asyncio.run(main())
+```
+
+## Local Setup & Development
 
 ```bash
 uv sync
 ```
 
-Run the server directly:
+Run the server locally:
 
 ```bash
 uv run python server.py
@@ -66,10 +112,8 @@ uv run mcp dev server.py
 Run the unit tests:
 
 ```bash
-uv run pytest
+uv run pytest -v
 ```
-
-Set `DSA_TRACKER_DB_PATH` if you want to store the SQLite database at a custom path (defaults to `dsa_tracker.db` next to `db.py`).
 
 ## Deploy to fastmcp.cloud
 
@@ -81,6 +125,6 @@ Set `DSA_TRACKER_DB_PATH` if you want to store the SQLite database at a custom p
    server:mcp
    ```
 
-4. FastMCP Cloud will detect dependencies from `pyproject.toml` (`uv.lock` is also supported).
+4. FastMCP Cloud detects dependencies from `pyproject.toml` (`uv.lock` is also supported).
 
-> Note: Cloud containers typically have ephemeral disks, so a local SQLite file (`dsa_tracker.db`) will reset across redeploys/restarts. For persistent multi-user cloud data, swap SQLite for a hosted database (e.g. Turso/libSQL or Postgres).
+> **Note:** Cloud containers use ephemeral storage, so the SQLite database in `/tmp/dsa_tracker.db` resets across redeploys/restarts. For persistent multi-user cloud data, swap `db.py` to a hosted database (e.g., Turso/libSQL or Postgres).
